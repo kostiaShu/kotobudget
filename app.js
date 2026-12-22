@@ -401,4 +401,4 @@ sheet.addEventListener('change', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.ready && !sheet.open && tab !== 'settings') render(); });
 
 render();
-if (demo === null && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (demo === null && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* спробуємо наступного разу */ });

@@ -1,5 +1,5 @@
 // Після будь-якої зміни файлів додатка збільш номер, інакше телефон покаже стару версію.
-const VERSION = 'kv-6';
+const VERSION = 'kv-7';
 const FILES = ['./',
   'FiraSans-Bold.ttf',
   'FiraSans-Medium.ttf',
@@ -38,8 +38,19 @@ const FILES = ['./',
   'style.css',
 ];
 
+// Мобільна мережа рветься: кожен файл пробуємо до чотирьох разів, завислу спробу обриваємо
+async function put(c, f, left = 3) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await fetch(new Request(f, { cache: 'reload' }), { signal: stop.signal });
+    if (!r.ok) throw Error(f + ' ' + r.status);
+    await c.put(f, r);
+  } catch (e) { if (!left) throw e; await new Promise(ok => setTimeout(ok, 800)); return put(c, f, left - 1); }
+  finally { clearTimeout(t); }
+}
+
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+  caches.open(VERSION).then(c => Promise.all(FILES.map(f => put(c, f)))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kv-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
