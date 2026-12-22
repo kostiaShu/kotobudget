@@ -102,7 +102,7 @@ function needsInstall() {
 }
 const installView = () => `
   <div class="hero">${cat('hello', 'Кіт махає лапою')}<h1>Спершу постав іконку</h1></div>
-  <div class="card"><p>1. Відкрий це посилання в Safari, не всередині Telegram, і натисни «Поділитися».</p><p>2. Обери «На екран Додому».</p><p>3. Відкрий Котобюджет з іконки.</p></div>
+  <div class="card"><p>1. Відкрий це посилання в Safari, не всередині Telegram, і натисни «Поділитися».</p><p>2. Обери «На екран Додому».</p><p>3. Відкрий додаток з іконки.</p></div>
   <p class="dim small">Записане тут, у Safari, в іконку не перейде.</p>
   <button class="link" data-do="skip">Усе одно продовжити тут</button>`;
 
