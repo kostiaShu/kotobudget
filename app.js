@@ -102,7 +102,7 @@ function needsInstall() {
 }
 const installView = () => `
   <div class="hero">${cat('hello', 'Кіт махає лапою')}<h1>Спершу постав іконку</h1></div>
-  <div class="card"><p>1. Відкрий це посилання в Safari, не всередині Telegram, і натисни «Поділитися».</p><p>2. Обери «На екран Додому».</p><p>3. Відкрий Котовитрати з іконки.</p></div>
+  <div class="card"><p>1. Відкрий це посилання в Safari, не всередині Telegram, і натисни «Поділитися».</p><p>2. Обери «На екран Додому».</p><p>3. Відкрий Котобюджет з іконки.</p></div>
   <p class="dim small">Записане тут, у Safari, в іконку не перейде.</p>
   <button class="link" data-do="skip">Усе одно продовжити тут</button>`;
 
@@ -352,7 +352,7 @@ const actions = {
     catch { toast('low', 'Телефон не дав скопіювати'); }
   },
   async backup() {
-    const file = new File([JSON.stringify(state)], `kotovytraty-${C.keyOf(new Date())}.json`, { type: 'application/json' });
+    const file = new File([JSON.stringify(state)], `kotobudget-${C.keyOf(new Date())}.json`, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* закрили вікно */ } return; }
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);

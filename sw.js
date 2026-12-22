@@ -1,5 +1,5 @@
 // Після будь-якої зміни файлів додатка збільш номер, інакше телефон покаже стару версію.
-const VERSION = 'kv-4';
+const VERSION = 'kv-5';
 const FILES = ['./',
   'FiraSans-Bold.ttf',
   'FiraSans-Medium.ttf',
