@@ -1,3 +1,30 @@
-{ "name": "Мяу, де гроші?", "short_name": "Де гроші?", "lang": "uk", "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#ff9cc0", "theme_color": "#ff9cc0",
-  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }] }
+{
+ "name": "Мяу, де гроші?",
+ "short_name": "Де гроші?",
+ "lang": "uk",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ff9cc0",
+ "theme_color": "#ff9cc0",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-mask.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "./",
+ "orientation": "portrait"
+}

@@ -214,7 +214,7 @@ function settingsView() {
   <div class="card"><p class="dim small">Порівняй залишок у банку із записами, щоб знайти загублене.</p>
   <div class="btns">${Object.entries(CARDS).map(([k, n]) => `<button class="btn soft" data-do="check" data-v="${k}">${n}</button>`).join('')}</div></div>
   <h2>Нявчання</h2>
-  <label class="field"><span>Кнопки нявчать<small>На айфоні мовчать, якщо ввімкнено беззвучний режим</small></span><input type="checkbox" id="mute" ${state.mute ? '' : 'checked'}></label>
+  <label class="field"><span>Кнопки нявчать<small>Не чути? Перевір гучність і беззвучний режим</small></span><input type="checkbox" id="mute" ${state.mute ? '' : 'checked'}></label>
   <h2>Резервна копія</h2>
   <div class="card"><p class="dim small">Дані є лише на цьому телефоні: без реєстрації, банків та інтернету. Збережи копію у «Файли» раз на місяць.</p>
   <div class="btns"><button class="btn" data-do="backup">Зберегти</button><button class="btn soft" data-do="restore">Відновити</button></div></div>
