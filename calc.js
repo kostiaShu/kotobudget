@@ -98,12 +98,12 @@ export function budget(state, now) {
   const foodLeft = Math.min(foodLimit - foodSpent, Math.max(0, left)), foodCut = foodLeft < foodPlan - foodSpent;
   const passed = planDays - daysLeft + 1;
   const foodPace = foodLimit * Math.min(1, (passed + 3) / planDays);
-  const foodFast = foodSpent > foodPace;
+  const foodFast = s.foodLimit > 0 && foodSpent > foodPace; // 0 означає «без ліміту»
 
   const base = plan / planDays, quiet = quietDays(state, now);
   let mood = 'ok';
   if (left <= 0) mood = 'broke';
-  else if (canToday < 0) mood = 'over';
+  else if (canToday <= -100) mood = 'over'; // копійки перебором не лякають
   else if (foodFast) mood = 'food';
   else if (quiet >= 2) mood = 'quiet';
   else if (!counted.length) mood = 'empty';
@@ -112,6 +112,22 @@ export function budget(state, now) {
 
   return { start, end, total, daysLeft, partial: !!partial, pot, got, daily, canToday, left,
     spentToday, spent: spentBefore + spentToday, foodLimit, foodSpent, foodLeft, foodCut, foodFast, quiet, mood, inPeriod, counted };
+}
+
+// Як ділиться повний місяць: платежі, борг, їжа й решта. free < 0: план не сходиться
+export function monthPlan(state) {
+  const s = state.settings, bills = billsTotal(s), debt = debtNow(state) > 0 ? s.debtMonthly : 0;
+  const free = s.income - bills - debt, food = Math.min(s.foodLimit, Math.max(0, free));
+  return { bills, debt, free, food, rest: Math.max(0, free - food) };
+}
+
+// Попередній місяць до того самого дня, щоб порівнювати рівне з рівним. null: порівнювати нема з чим
+export function sameDaysBefore(state, now, back) {
+  const cur = monthOf(state, now, back), was = monthOf(state, now, back + 1);
+  if (state.first && state.first.ts > +was.start + 3 * 864e5) return null; // той місяць вели не з початку
+  const days = daysBetween(cur.start, now) + 1;
+  const list = back ? was.list : was.list.filter(t => daysBetween(was.start, new Date(t.ts)) < days);
+  return was.list.length ? list : null;
 }
 
 // Зарплата, з якої борг стане нулем. null: боргу немає; undefined: погашення не задане.
@@ -192,7 +208,7 @@ export function chatText(state, now) {
 // ---------- стан і резервна копія ----------
 export function newState() {
   return {
-    v: 1, ready: false, first: null, debt: 0, debtTs: 0, quietOk: 0, debtPeriod: null, checks: {},
+    v: 1, ready: false, first: null, debt: 0, debtTs: 0, quietOk: 0, debtPeriod: null, checks: {}, snooze: {}, backupTs: 0,
     settings: { income: 4000000, payday: 1, bills: [], debtMonthly: 400000, foodLimit: 1400000 },
     tx: [], lastCard: 'mono',
   };
@@ -204,7 +220,7 @@ export function readBackup(text) {
   const st = newState(), s = o.settings;
   for (const k of ['income', 'debtMonthly', 'foodLimit']) int(s[k]) && s[k] >= 0 ? st.settings[k] = s[k] : bad();
   int(s.payday) && s.payday >= 1 && s.payday <= 31 ? st.settings.payday = s.payday : bad();
-  st.settings.bills = s.bills.map(b => int(b.amount) ? { name: String(b.name), amount: b.amount } : bad());
+  st.settings.bills = s.bills.map(b => int(b.amount) && b.amount >= 0 ? { name: String(b.name), amount: b.amount } : bad());
   st.tx = o.tx.map(t => int(t.ts) && int(t.amount) && Object.hasOwn(CATS, t.cat) && ['mono', 'privat', 'cash'].includes(t.src)
     ? { id: String(t.id), src: t.src, ts: t.ts, amount: t.amount, cat: t.cat, note: String(t.note || ''), ...(t.extra === true && { extra: true }) } : bad());
   st.debt = int(o.debt) ? Math.max(0, o.debt) : 0;
@@ -216,6 +232,9 @@ export function readBackup(text) {
     const x = o.checks?.[k];
     if (x && int(x.balance) && int(x.ts)) st.checks[k] = { balance: x.balance, ts: x.ts };
   }
+  if (['mono', 'privat', 'cash'].includes(o.lastCard)) st.lastCard = o.lastCard;
+  st.mute = o.mute === true;
+  st.backupTs = Date.now();
   st.ready = true;
   return st;
 }
