@@ -9,7 +9,7 @@
   --tall: "Fira Sans Extra Condensed", "Arial Narrow", sans-serif; --spring: cubic-bezier(.34,1.6,.64,1);
 }
 /* Колір екрана каже, як справи, ще до цифри */
-[data-mood=rich] { --bg: #8ed9f0; } [data-mood=low], [data-mood=food] { --bg: #ffc53a; } [data-mood=over], [data-mood=broke] { --bg: #ff7146; }
+[data-mood=rich] { --bg: #8ed9f0; } [data-mood=low], [data-mood=food], [data-mood=quiet] { --bg: #ffc53a; } [data-mood=over], [data-mood=broke] { --bg: #ff7146; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
@@ -66,7 +66,7 @@ img.long { position: absolute; left: 0; width: 100%; filter: drop-shadow(0 6px 1
 .card { background: var(--paper); border-radius: 22px; padding: 18px; margin-bottom: 14px; }
 .card p + p { margin-top: 8px; }
 .ask { display: flex; gap: 14px; margin-top: 20px; } .ask > img { width: 72px; height: 72px; object-fit: contain; flex: none; } .ask > div { flex: 1; min-width: 0; }
-.ask strong { font: 900 28px/1 var(--tall); }
+.ask .btn { padding: 0 16px; } .ask strong { font: 900 28px/1 var(--tall); }
 .btn { min-height: 54px; padding: 0 22px; border-radius: 27px; background: var(--ink); color: #fff; font-weight: 700; transition: transform .2s var(--spring); }
 .btn.soft { background: var(--soft); color: var(--ink); } .card .btn.soft { background: #f3dcd6; }
 .btn.wide { width: 100%; margin: 6px 0 12px; }
@@ -76,6 +76,7 @@ img.long { position: absolute; left: 0; width: 100%; filter: drop-shadow(0 6px 1
 .field { display: flex; align-items: center; min-height: 64px; padding: 6px 0; gap: 12px; }
 .field > span { flex: 1; font-weight: 700; } .field small { display: block; font-size: 15px; font-weight: 500; opacity: .74; line-height: 1.25; }
 input:not([type=checkbox]):not([type=file]) { width: 128px; height: 50px; border: 0; border-radius: 14px; padding: 0 14px; background: var(--paper); text-align: right; font: 900 28px/1 var(--tall); }
+input#e-sum, input#e-day { width: 176px; } input#e-day { font: 700 17px Fira, sans-serif; }
 input#b-name, input.long { font: 700 17px Fira, sans-serif !important; } input.long { width: 100% !important; text-align: left !important; }
 input.wrong { outline: 3px solid var(--ink); }
 input[type=checkbox] { appearance: none; width: 62px; height: 36px; border-radius: 18px; background: var(--line); position: relative; transition: background .2s; flex: none; }
@@ -86,6 +87,9 @@ input[type=checkbox]:checked { background: var(--ink); } input[type=checkbox]:ch
 .seg [aria-pressed=true] { background: var(--ink); color: #fff; }
 .hero { text-align: center; padding: 8px 0 16px; } .hero img { width: 190px; height: 190px; object-fit: contain; margin-bottom: 12px; }
 
+/* місяць: гортання */
+.months { display: flex; align-items: center; justify-content: space-between; margin: -8px 0 10px; }
+.months button { width: 48px; height: 48px; border-radius: 24px; background: var(--ink); color: #fff; font: 900 36px/1 var(--tall); padding-bottom: 6px; } .months :disabled { opacity: .25; }
 /* місяць: хто з'їв більше, той далі добіг */
 .race { margin: 0 -20px 28px 0; }
 .race div { margin-bottom: 14px; }
@@ -110,7 +114,8 @@ dialog[open] { animation: up .32s cubic-bezier(.2,.9,.3,1); } dialog::backdrop {
 @keyframes up { from { transform: translateY(40%); } }
 .till { position: relative; display: flex; align-items: center; height: 128px; margin: 2px 0 6px; }
 .slot { width: 128px; height: 128px; flex: none; margin-left: -10px; } .slot .head { width: 148px; height: 148px; margin: -8px -10px; }
-.amount { position: absolute; right: 0; font-size: 104px; line-height: 1; white-space: nowrap; transform-origin: 100% 50%; }
+.ago { position: absolute; z-index: 1; right: 0; top: -2px; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.amount { position: absolute; right: 0; bottom: -4px; font-size: 104px; line-height: 1; white-space: nowrap; transform-origin: 100% 50%; }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
 .chips button { min-height: 50px; border-radius: 16px; background: var(--soft); font-weight: 700; font-size: 16px; padding: 4px; } .chips .on { background: var(--ink); color: #fff; }
 .chips.cats { grid-template-columns: repeat(5, 1fr); gap: 8px 0; margin: 0 -8px 12px; transition: opacity .2s; } .chips.off { opacity: .5; }

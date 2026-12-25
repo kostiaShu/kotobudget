@@ -6,7 +6,7 @@ import { meowFor, setSound } from './sound.js';
 const KEY = 'budget';
 const $ = s => document.querySelector(s);
 const PICKS = ['food', 'transport', 'home', 'tech', 'health', 'clothes', 'fun', 'gifts', 'other'];
-const face = k => `<img src="cats/c-${PICKS.includes(k) ? k : 'other'}.webp" alt="">`;
+const face = k => `<img src="cats/${C.NOT_SPEND.has(k) ? 'walk' : 'c-' + (PICKS.includes(k) ? k : 'other')}.webp" alt="">`;
 const view = $('#view'), tabs = $('#tabs'), sheet = $('#sheet'), toastEl = $('#toast');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cat = (n, alt = '') => `<img src="cats/${n}.webp" alt="${alt}">`;
@@ -15,12 +15,13 @@ const plain = kop => kop ? String(kop / 100).replace('.', ',') : '';
 
 const demo = new URLSearchParams(location.search).get('demo');
 let state = demo === null ? load() : demoState(demo);
-let tab = 'home', skipInstall = false;
+let tab = 'home', back = 0, skipInstall = false;
 
 function load() {
   const raw = localStorage.getItem(KEY);
   if (!raw) return C.newState();
-  try { return { ...C.newState(), ...JSON.parse(raw) }; }
+  // Старі записи без debtTs: борг там уже остаточний, старі погашення вдруге не віднімаємо
+  try { return { ...C.newState(), debtTs: Date.now(), ...JSON.parse(raw) }; }
   catch { localStorage.setItem(KEY + '-broken', raw); return C.newState(); }
 }
 function save() {
@@ -28,7 +29,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { toast('broke', 'Не вдалося зберегти: у телефона бракує місця'); }
 }
-const commit = () => { save(); render(); };
+const commit = () => { state.tx.sort((a, b) => b.ts - a.ts); save(); render(); };
 
 // ---------- екрани ----------
 const MOODS = {
@@ -38,6 +39,7 @@ const MOODS = {
   over: 'Забагато на сьогодні. Завтра буде менше.',
   food: 'Їжа йде швидше, ніж місяць.',
   broke: 'Вільні гроші цього місяця скінчились.',
+  quiet: 'Давно без записів. Цифра може бути завелика.',
   empty: 'Щось купиш, тисни на кота з плюсом.',
 };
 const day = d => d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
@@ -118,7 +120,7 @@ const startView = () => `
     ${field('f-payday', 'День зарплати', '1', 'Число від 1 до 31')}
     ${field('f-bills', 'Обов’язкові платежі', '', 'Оренда, зв’язок, підписки разом')}
     ${field('f-debt', 'Мінус на картках', '', 'Скільки треба, щоб вийти в нуль')}
-    ${field('f-pot', 'Можна витратити до зарплати', '', 'Без грошей на обов’язкові платежі')}
+    ${field('f-pot', 'Можна витратити до зарплати', '', 'Без обов’язкових платежів і грошей на борг')}
   </div><br>
   <button class="btn wide" data-do="start">Почати</button>
   <button class="link" data-do="restore">Відновити з копії</button>`;
@@ -132,9 +134,10 @@ function homeView() {
   const gone = b.mood === 'broke' || b.canToday < 0;
   const part = gone ? 0 : Math.max(0, Math.min(1, b.canToday / (b.daily || 1)));
   const belly = part >= .5;
-  const pieces = Math.min(45, Math.max(1, Math.round(b.foodLimit / 1e5))), left = Math.max(0, Math.min(pieces, Math.round((b.foodLimit - b.foodSpent) / b.foodLimit * pieces) || 0));
-  const steps = state.settings.debtMonthly > 0 ? Math.min(12, Math.ceil(state.debt / state.settings.debtMonthly)) : 0;
-  const rest = i => Math.max(0, state.debt - state.settings.debtMonthly * (i + 1)) / 1e5;
+  const pieces = Math.min(45, Math.max(1, Math.round(b.foodLimit / 1e5))), left = Math.max(0, Math.min(pieces, Math.round(b.foodLeft / b.foodLimit * pieces) || 0));
+  const debt = C.debtNow(state);
+  const steps = state.settings.debtMonthly > 0 ? Math.min(12, Math.ceil(debt / state.settings.debtMonthly)) : 0;
+  const rest = i => Math.max(0, debt - state.settings.debtMonthly * (i + 1)) / 1e5;
   const [n, uah] = C.money(Math.floor(value / 100) * 100).split(/\s(?=₴)/);
   return `
   <section class="stage" data-kind="${gone ? 'gone' : belly ? 'belly' : 'short'}" data-part="${part}">
@@ -148,11 +151,11 @@ function homeView() {
   <div class="bowl">${pile(left, pieces)}
     <svg class="dish back" viewBox="0 0 350 112" aria-hidden="true"><ellipse cx="175" cy="17" rx="172" ry="15" fill="#1c2f9e"/></svg>
     <svg class="dish" viewBox="0 0 350 112" aria-hidden="true"><path d="M3 17a172 15 0 0 0 344 0l-26 76q-5 17-24 17H53q-19 0-24-17Z" fill="#2b46d9"/></svg>
-    <b>${C.money(b.foodLimit - b.foodSpent)}</b></div>
-  <p>${left ? `З’їдено ${m(b.foodSpent)} з ${m(b.foodLimit)}.` : 'Миска порожня: ліміт на їжу скінчився.'}</p>
-  <button class="thing" data-do="debt"><span class="row"><strong class="h">Борг</strong><span class="sum">${m(state.debt)}</span></span>
+    <b>${C.money(b.foodLeft)}</b></div>
+  <p>${b.foodLeft <= 0 ? 'Миска порожня.' : b.foodCut ? `З’їдено ${m(b.foodSpent)}. У мисці всі вільні гроші до зарплати, більше немає.` : `З’їдено ${m(b.foodSpent)} з ${m(b.foodLimit)}.`}</p>
+  <button class="thing" data-do="debt"><span class="row"><strong class="h">Борг</strong><span class="sum">${m(debt)}</span></span>
     ${steps ? `<span class="steps ${steps > 7 ? 'many' : ''}"><img src="cats/walk.webp" alt="">${Array.from({ length: steps }, (_, i) => `<i data-i="${steps > 1 ? i / (steps - 1) : 1}">${rest(i) < 1 ? 0 : Math.round(rest(i)) + 'к'}</i>`).join('')}</span>` : ''}
-    <span>${free ? `Ще ${steps} ${C.plural(steps, 'зарплата', 'зарплати', 'зарплат')} по ${m(state.settings.debtMonthly)}, і нуль ${day(free)}.` : state.debt ? 'Вкажи в «Плані», скільки гасити на місяць.' : 'Боргу немає.'}</span></button>
+    <span>${free ? `Ще ${steps} ${C.plural(steps, 'зарплата', 'зарплати', 'зарплат')} по ${m(state.settings.debtMonthly)}, і нуль ${day(free)}.` : debt ? 'Вкажи в «Плані», скільки гасити на місяць.' : 'Боргу немає.'}</span></button>
   <h2>Останні</h2>${txList(state.tx.slice(0, 6))}`;
 }
 
@@ -164,10 +167,14 @@ function pile(left, all) {
 }
 
 function prompts(b, now) {
+  if (b.quiet >= 2) return `
+    <div class="card ask">${cat('check')}<div><strong>${b.quiet} ${C.plural(b.quiet, 'день', 'дні', 'днів')} тиші</strong>
+    <p class="small dim">Були покупки? Без них цифра вгорі завелика.</p>
+    <div class="btns"><button class="btn" data-do="add">Записати</button><button class="btn soft" data-do="nothing">Не було</button></div></div></div>`;
   if (!b.partial && state.debtPeriod !== C.keyOf(b.start)) return `
     <div class="card ask">${cat('check')}<div><strong>Новий місяць</strong>
     <p class="small dim">Який мінус був на картках перед зарплатою?</p>
-    <div class="btns"><button class="btn" data-do="debt">Вказати</button></div></div></div>`;
+    <div class="btns"><button class="btn" data-do="debt" data-v="start">Вказати</button></div></div></div>`;
   const card = Object.keys(CARDS).find(k => { const own = state.tx.filter(t => t.src === k); return own.length && now - (state.checks[k]?.ts ?? Math.min(...own.map(t => t.ts))) > 7 * 864e5; });
   if (card) return `
     <div class="card ask">${cat('check')}<div><strong>Звіримо ${CARDS[card]}?</strong>
@@ -187,25 +194,31 @@ function txList(list) {
 }
 
 function monthView() {
-  const now = new Date(), b = C.budget(state, now), cats = C.byCategory(b.inPeriod), tips = C.insights(state, now);
-  const total = cats.reduce((s, c) => s + c[1], 0);
-  return `<h1>${m(total)}<br>за місяць</h1>
+  const now = new Date(), mon = C.monthOf(state, now, back), cats = C.byCategory(mon.list), tips = back ? [] : C.insights(state, now);
+  const sumOf = list => C.byCategory(list).reduce((s, c) => s + c[1], 0), total = sumOf(mon.list);
+  if (mon.older) { const was = sumOf(C.monthOf(state, now, back + 1).list); if (was) tips.push(`Місяцем раніше було ${C.money(was)}.`); }
+  return `<div class="months"><button data-do="month" data-v="1" aria-label="Попередній місяць" ${mon.older ? '' : 'disabled'}>‹</button>
+    <strong>${day(mon.start)} – ${day(new Date(+mon.end - 1))}</strong>
+    <button data-do="month" data-v="-1" aria-label="Наступний місяць" ${back ? '' : 'disabled'}>›</button></div>
+  <h1>${m(total)}<br>за місяць</h1>
   ${tips.length ? `<div class="card">${tips.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
   ${cats.length ? `<div class="race">${cats.map(([c, v]) => `<div><p>${C.CATS[c]} <b class="sum">${C.money(v)}</b></p><span><i data-w="${v / cats[0][1] * 78}"></i>${face(c)}</span></div>`).join('')}</div>` : ''}
-  <button class="btn wide" data-do="chat">Скопіювати для чату</button>
-  <p class="dim small">Встав текст у ШІ-чат і питай про свої витрати. Сам додаток нічого не надсилає.</p>
-  <h2>Усі витрати</h2>${txList(b.inPeriod)}`;
+  ${back ? '' : `<button class="btn wide" data-do="chat">Скопіювати для чату</button>
+  <p class="dim small">Встав текст у ШІ-чат і питай про свої витрати. Сам додаток нічого не надсилає.</p>`}
+  <h2>Усі витрати</h2>${txList(mon.list)}`;
 }
 
 function settingsView() {
-  const s = state.settings;
+  const s = state.settings, b = C.budget(state, new Date());
   return `<h1>План</h1>
   <div class="list">
+    ${b.partial ? field('s-pot', 'Лишилось до зарплати', plain(b.left), 'Вільні гроші зараз') : ''}
     ${field('s-income', 'Дохід на місяць', plain(s.income))}
     ${field('s-payday', 'День зарплати', s.payday)}
     ${field('s-foodLimit', 'Ліміт на їжу', plain(s.foodLimit))}
     ${field('s-debtMonthly', 'Гасити борг, на місяць', plain(s.debtMonthly))}
   </div>
+  ${b.partial ? `<p class="dim small">Дохід, погашення й платежі запрацюють із ${day(b.end)}. До того кіт рахує від суми «Лишилось до зарплати».</p>` : ''}
   <h2>Обов’язкові платежі</h2>
   <div class="list">${s.bills.map((b, i) => `<div class="item"><span>${esc(b.name)}</span>${m(b.amount)}
     <button class="link" data-do="billdel" data-v="${i}" aria-label="Прибрати ${esc(b.name)}">Прибрати</button></div>`).join('')}
@@ -227,13 +240,14 @@ const close = () => sheet.open && sheet.close();
 sheet.addEventListener('close', placeHead);
 sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
 
-let typed = '';
+let typed = '', ago = 0;
+const AGO = ['Сьогодні', 'Вчора', 'Позавчора'];
 function addSheet() {
-  typed = '';
+  typed = ''; ago = 0;
   const cards = [['mono', 'mono'], ['privat', 'Приват'], ['cash', 'Готівка']];
   open(`<div class="seg">${cards.map(([k, n]) => `<button data-do="card" data-v="${k}" aria-pressed="${k === state.lastCard}">${n}</button>`).join('')}</div>
-    <div class="till"><span class="slot"></span><div class="amount" id="amount">0 ₴</div></div>
-    <div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}</div>
+    <div class="till"><span class="slot"></span><button class="ago" data-do="ago">Сьогодні</button><div class="amount" id="amount">0 ₴</div></div>
+    <div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}<button data-do="pay"><img src="cats/walk.webp" alt="">Платежі</button></div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, ',', 0, '⌫'].map(k => `<button data-do="key" data-v="${k}" ${k === '⌫' ? 'aria-label="Стерти цифру"' : ''}>${k}</button>`).join('')}</div>`);
 }
 function key(k) {
@@ -248,16 +262,22 @@ function key(k) {
 function put(c) {
   const amount = C.parseMoney(typed);
   if (!amount) return toast('low', 'Спершу набери суму');
-  const big = amount > Math.max(50000, C.budget(state, new Date()).daily * 2);
-  const t = { id: `h:${Date.now()}`, src: state.lastCard, ts: Date.now(), amount, cat: c, note: '' };
+  const big = !C.NOT_SPEND.has(c) && amount > Math.max(50000, C.budget(state, new Date()).daily * 2);
+  const now = new Date(), when = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+  const t = { id: `h:${+now}`, src: state.lastCard, ts: C.stampFor(C.keyOf(when), now), amount, cat: c, note: '' };
+  const owed = C.debtNow(state);
   state.tx.unshift(t);
   close(); commit();
-  toast(big ? 'big' : 'saved', `${C.CATS[c]}: ${C.money(amount)}`, () => { state.tx = state.tx.filter(x => x !== t); commit(); });
+  const debt = C.debtNow(state), won = owed > 0 && !debt;
+  toast(won ? 'free' : big ? 'big' : 'saved', won ? 'Борг закрито!' : c === 'debt' ? `Борг: лишилось ${C.money(debt)}` : `${C.CATS[c]}: ${C.money(amount)}`, () => { state.tx = state.tx.filter(x => x !== t); commit(); });
 }
 function editSheet(t) {
   const all = [...PICKS, 'bill', 'debt'];
-  open(`<h1>${esc(t.note || C.CATS[t.cat])}</h1><p class="dim">${C.money(Math.abs(t.amount))}, ${day(new Date(t.ts))}</p>
-    <br><input class="long" id="note" maxlength="60" autocomplete="off" placeholder="Нотатка, якщо треба" aria-label="Нотатка" data-id="${esc(t.id)}" value="${esc(t.note)}">
+  const id = `data-id="${esc(t.id)}"`;
+  open(`<h1 tabindex="-1" autofocus>Виправити</h1>
+    <div class="list"><label class="field"><span>Сума</span><input id="e-sum" ${id} inputmode="decimal" autocomplete="off" value="${plain(Math.abs(t.amount))}"></label>
+    <label class="field"><span>Дата</span><input id="e-day" ${id} type="date" max="${C.keyOf(new Date())}" value="${C.keyOf(new Date(t.ts))}"></label></div>
+    <input class="long" id="note" maxlength="60" autocomplete="off" placeholder="Нотатка, якщо треба" aria-label="Нотатка" data-id="${esc(t.id)}" value="${esc(t.note)}">
     <div class="chips">${all.map(k => `<button class="${t.cat === k ? 'on' : ''}" data-do="setcat" data-id="${esc(t.id)}" data-v="${k}">${C.CATS[k]}</button>`).join('')}</div>
     <div class="row"><button class="link bad" data-do="del" data-v="${esc(t.id)}">Видалити</button><button class="btn" data-do="done">Готово</button></div>`);
 }
@@ -289,15 +309,25 @@ function toast(c, text, undo) {
 }
 
 // ---------- дії ----------
-let sign = 1, card = 'mono';
+let sign = 1, card = 'mono', debtFrom = 0;
+const later = () => { if (C.budget(state, new Date()).partial) toast('saved', 'Збережено. Запрацює з наступної зарплати'); };
 const actions = {
-  tab(v) { tab = v; render(); scrollTo(0, 0); },
+  month(v) { back = Math.max(0, back + Number(v)); render(); scrollTo(0, 0); },
+  nothing() { state.quietOk = Date.now(); commit(); },
+  ago(v, el) { ago = (ago + 1) % AGO.length; el.textContent = AGO[ago]; },
+  pay() {
+    if (!C.parseMoney(typed)) return toast('low', 'Спершу набери суму');
+    open(`<h1>${C.money(C.parseMoney(typed))}</h1><p class="dim">Ці гроші вже враховані в плані, тому денну суму не зменшать.</p><br>
+      <button class="btn wide" data-do="put" data-v="bill">Обов’язковий платіж</button>
+      <button class="btn wide" data-do="put" data-v="debt">Погашення боргу</button>`);
+  },
+  tab(v) { tab = v; back = 0; render(); scrollTo(0, 0); },
   skip() { skipInstall = true; render(); },
   add: addSheet, key, put,
   card(v) { state.lastCard = v; save(); sheet.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   edit(id) { editSheet(state.tx.find(t => t.id === id)); },
   setcat(v, el) { state.tx.find(t => t.id === el.dataset.id).cat = v; close(); commit(); },
-  done: close,
+  done() { if (!sheet.querySelector('.wrong')) close(); },
   del(id) { const old = state.tx; state.tx = old.filter(t => t.id !== id); close(); commit(); toast('saved', 'Видалено', () => { state.tx = old; commit(); }); },
   start() {
     const income = read('f-income', { min: 1 }), payday = readPayday('f-payday');
@@ -305,23 +335,24 @@ const actions = {
     if ([income, payday, bills, debt, pot].includes(null)) return toast('low', 'Перевір виділені поля');
     const now = new Date(), period = C.keyOf(C.periodOf(now, payday).start);
     Object.assign(state.settings, { income, payday, bills: bills ? [{ name: 'Усі разом', amount: bills }] : [] });
-    Object.assign(state, { debt, debtPeriod: period, first: { period, pot, ts: +now }, ready: true });
+    Object.assign(state, { debt, debtTs: +now, debtPeriod: period, first: { period, pot, ts: +now }, ready: true });
     navigator.storage?.persist?.();
     commit(); scrollTo(0, 0);
   },
-  debt() { form('Мінус на картках', 'Скільки треба покласти, щоб усі картки були в нулі. Кредитний ліміт не рахуй.', field('d-debt', 'Мінус', plain(state.debt)), 'debtsave'); },
+  // Відповідь на «перед зарплатою»: погашення цього місяця віднімуться від названої суми
+  debt(v) { debtFrom = v === 'start' ? +C.periodOf(new Date(), state.settings.payday).start - 1 : 0; form('Мінус на картках', 'Скільки треба покласти, щоб усі картки були в нулі. Кредитний ліміт не рахуй.', field('d-debt', 'Мінус', plain(debtFrom ? C.debtAtStart(state, debtFrom + 1) : C.debtNow(state))), 'debtsave'); },
   debtsave() {
     const v = read('d-debt', { empty: 0 }); if (v === null) return;
-    const won = state.debt > 0 && v === 0;
-    state.debt = v; state.debtPeriod = C.keyOf(C.periodOf(new Date(), state.settings.payday).start);
+    const won = C.debtNow(state) > 0 && v === 0;
+    state.debt = v; state.debtTs = debtFrom || Date.now(); state.debtPeriod = C.keyOf(C.periodOf(new Date(), state.settings.payday).start);
     close(); commit(); if (won) toast('free', 'Борг закрито!');
   },
   bill() { form('Обов’язковий платіж', 'Те, що платиш щомісяця.', `<label class="field"><span>Назва</span><input id="b-name" autocomplete="off" maxlength="40"></label>${field('b-sum', 'Сума', '')}`, 'billsave'); },
   billsave() {
     const amount = read('b-sum', { min: 1 }); if (amount === null) return;
-    state.settings.bills.push({ name: $('#b-name').value.trim() || 'Платіж', amount }); close(); commit();
+    state.settings.bills.push({ name: $('#b-name').value.trim() || 'Платіж', amount }); close(); commit(); later();
   },
-  billdel(i) { state.settings.bills.splice(i, 1); commit(); },
+  billdel(i) { state.settings.bills.splice(i, 1); commit(); later(); },
   check(v) {
     sign = 1; card = v;
     open(`<h1>Залишок: ${CARDS[card]}</h1><p class="dim">Свої гроші, без кредитного ліміту.</p><br>
@@ -390,12 +421,23 @@ view.addEventListener('change', e => {
     if (state.first?.period === old) state.first.period = next;
     if (state.debtPeriod === old) state.debtPeriod = next;
   }
+  if (k === 'pot') { state.first.pot += v - C.budget(state, new Date()).left; save(); return toast('saved', 'Збережено'); }
   state.settings[k] = v; save(); toast('saved', 'Збережено');
+  if (k === 'income' || k === 'debtMonthly') later();
 });
 
 sheet.addEventListener('change', e => {
-  if (e.target.id !== 'note') return;
-  state.tx.find(t => t.id === e.target.dataset.id).note = e.target.value.trim(); commit();
+  const { id, value } = e.target, t = state.tx.find(x => x.id === e.target.dataset.id);
+  if (!t) return;
+  if (id === 'note') t.note = value.trim();
+  else {
+    const v = id === 'e-sum' ? C.parseMoney(value) : C.stampFor(value, new Date()), ok = v > 0;
+    e.target.classList.toggle('wrong', !ok);
+    if (!ok) return toast('low', id === 'e-sum' ? 'Перевір суму' : 'Обери сьогодні або минулий день');
+    if (id === 'e-sum') t.amount = t.amount < 0 ? -v : v;
+    else if (value !== C.keyOf(new Date(t.ts))) t.ts = v;
+  }
+  commit();
 });
 // Відкрили зранку: новий день, нова цифра. Поки щось вводять, екран не чіпаємо
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.ready && !sheet.open && tab !== 'settings') render(); });
