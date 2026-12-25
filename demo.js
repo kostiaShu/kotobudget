@@ -4,7 +4,7 @@ import { newState, keyOf } from './calc.js';
 export function demoState(mood) {
   const s = newState(), now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 9);
-  s.ready = true; s.debt = 2000000; s.debtPeriod = keyOf(start);
+  s.ready = true; s.quietOk = +now; s.debt = 2000000; s.debtPeriod = keyOf(start);
   s.settings.payday = start.getDate();
   s.settings.bills = [{ name: 'Оренда', amount: 600000 }];
   s.checks = { mono: { balance: 0, ts: +now }, privat: { balance: 0, ts: +now } };

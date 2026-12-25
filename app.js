@@ -6,7 +6,7 @@ import { meowFor, setSound } from './sound.js';
 const KEY = 'budget';
 const $ = s => document.querySelector(s);
 const PICKS = ['food', 'transport', 'home', 'tech', 'health', 'clothes', 'fun', 'gifts', 'other'];
-const face = k => `<img src="cats/${k === 'income' ? 'free' : C.NOT_SPEND.has(k) ? 'walk' : 'c-' + (PICKS.includes(k) ? k : 'other')}.webp" alt="">`;
+const face = k => `<img src="cats/${k === 'income' ? 'cash' : C.NOT_SPEND.has(k) ? 'c-pay' : 'c-' + (PICKS.includes(k) ? k : 'other')}.webp" alt="">`;
 const view = $('#view'), tabs = $('#tabs'), sheet = $('#sheet'), toastEl = $('#toast');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cat = (n, alt = '') => `<img src="cats/${n}.webp" alt="${alt}">`;
@@ -72,8 +72,8 @@ function layout() {
   const chin = W * .775, head = 26;
   let x = 20, y, w = W - 40, h;
   if (st.dataset.kind === 'belly') {
-    const room = H - 26 - head - (top + chin + 16); h = room * (1 - (1 - part) * 1.1);
-    const catTop = top + 8 + room - h; long.style.top = catTop + 'px'; x = W * .125; w = W * .73; y = catTop + chin + 8;
+    const room = H - 26 - head - (top + chin + 38); h = room * (1 - (1 - part) * 1.1);
+    const catTop = top + 30 + room - h; long.style.top = catTop + 'px'; x = W * .125; w = W * .73; y = catTop + chin + 8;
   } else { y = top + 40; h = Math.min(170, H * .27); if (long) long.style.top = y + head + h + 24 + (1 - part * 2) * 110 + 'px'; }
   say.style.left = x + 'px'; say.style.top = y + 'px';
   big.style.transform = 'none';
@@ -88,7 +88,7 @@ const canvas = Object.assign(document.createElement('canvas'), { className: 'hea
 let head = null;
 function placeHead() { const at = (sheet.open && sheet.querySelector('.slot')) || tabs.querySelector('.plus'); if (at && canvas.parentNode !== at) { at.prepend(canvas); head?.rest(); } }
 const flatHead = () => canvas.replaceWith(Object.assign(new Image(), { src: 'cats/head.webp', className: 'flathead', alt: '' }));
-for (const k of PICKS) new Image().src = `cats/c-${k}.webp`;
+for (const k of [...PICKS, 'pay']) new Image().src = `cats/c-${k}.webp`;
 makeHead(canvas).then(h => { head = h; if (!h) flatHead(); }, flatHead);
 canvas.addEventListener('lost', () => { head = null; });
 let held = false;
@@ -167,7 +167,7 @@ function homeView() {
   </section>
   <p class="mood">${MOODS[b.mood]}</p>
   ${prompts(b, now)}
-  <button class="btn soft wide got" data-do="income">Прийшли гроші</button>
+  <button class="got" data-do="income"><span>Прийшли гроші</span>${cat('cash')}</button>
   <h2>Миска на місяць</h2>
   <div class="bowl">${pile(left, pieces)}
     <svg class="dish back" viewBox="0 0 350 112" aria-hidden="true"><ellipse cx="175" cy="17" rx="172" ry="15" fill="#1c2f9e"/></svg>
@@ -270,7 +270,7 @@ function addSheet(mode) {
   open(`<div class="seg">${cards.map(([k, n]) => `<button data-do="card" data-v="${k}" aria-pressed="${k === state.lastCard}">${n}</button>`).join('')}</div>
     <div class="till"><span class="slot"></span><button class="ago" data-do="ago">Сьогодні</button><div class="amount" id="amount">0 ₴</div></div>
     ${mode === 'in' ? `<p class="small">Підробіток, подарунок, повернення. Зарплату кіт уже рахує: прийшло більше, то запиши лише різницю.</p>
-    <div class="chips two off"><button data-do="put" data-v="income">На життя</button>${C.debtNow(state) ? '<button data-do="put" data-v="repay">Одразу в борг</button>' : ''}</div>` : `<div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}<button data-do="pay"><img src="cats/walk.webp" alt="">Платежі</button></div>`}
+    <div class="chips two off"><button data-do="put" data-v="income">На життя</button>${C.debtNow(state) ? '<button data-do="put" data-v="repay">Одразу в борг</button>' : ''}</div>` : `<div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}<button data-do="pay"><img src="cats/c-pay.webp" alt="">Платежі</button></div>`}
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, ',', 0, '⌫'].map(k => `<button data-do="key" data-v="${k}" ${k === '⌫' ? 'aria-label="Стерти цифру"' : ''}>${k}</button>`).join('')}</div>`);
 }
 function key(k) {

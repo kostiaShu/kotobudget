@@ -87,7 +87,8 @@ input[type=checkbox]:checked { background: var(--ink); } input[type=checkbox]:ch
 .seg [aria-pressed=true] { background: var(--ink); color: #fff; }
 .hero { text-align: center; padding: 8px 0 16px; } .hero img { width: 190px; height: 190px; object-fit: contain; margin-bottom: 12px; }
 
-.btn.got { margin: 20px 0 0; }
+.got { position: relative; display: flex; align-items: center; width: 100%; min-height: 76px; margin-top: 44px; padding: 0 118px 0 18px; border-radius: 24px; background: var(--paper); text-align: left; white-space: nowrap; font: 900 clamp(24px, 13vw - 18px, 34px)/1 var(--tall); transition: transform .2s var(--spring); }
+.got img { position: absolute; right: 16px; bottom: 0; height: 106px; } .got:active { transform: scale(.97); }
 .total { font: 900 52px/1 var(--tall); margin: 4px 0 2px !important; }
 #f-own .field { border-top: 2px solid var(--line); } #f-sum { margin-top: 18px; }
 .chips.two { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .chips.two button { min-height: 58px; background: var(--ink); color: #fff; }
@@ -122,14 +123,14 @@ dialog[open] { animation: up .32s cubic-bezier(.2,.9,.3,1); } dialog::backdrop {
 .amount { position: absolute; right: 0; bottom: -4px; font-size: 104px; line-height: 1; white-space: nowrap; transform-origin: 100% 50%; }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
 .chips button { min-height: 50px; border-radius: 16px; background: var(--soft); font-weight: 700; font-size: 16px; padding: 4px; } .chips .on { background: var(--ink); color: #fff; }
-.chips.cats { grid-template-columns: repeat(5, 1fr); gap: 8px 0; margin: 0 -8px 12px; transition: opacity .2s; } .chips.off { opacity: .5; }
+.chips.cats { grid-template-columns: repeat(5, 1fr); gap: 8px 0; margin: 0 -8px 12px; } .chips.two.off { opacity: .5; }
 .chips.cats button { background: none; padding: 0; min-height: 84px; font-size: 14px; letter-spacing: -.01em; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; transition: transform .2s var(--spring); }
 .chips.cats img { width: 62px; height: 60px; object-fit: contain; pointer-events: none; }
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
 .pad button { background: url(cats/head.svg) center / 100% 100% no-repeat; min-height: 66px; padding-top: 10px; font: 900 40px/1 var(--tall); transition: transform .2s var(--spring); }
 .chips.cats button:active, .pad button:active { transform: scale(1.06, .84); transition-duration: .05s; }
 
-#toast { position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 136px); transform: translate(-50%, 30px); opacity: 0; pointer-events: none; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 10px; min-height: 64px; border-radius: 32px; background: var(--paper); font-weight: 700; box-shadow: 0 8px 24px rgb(42 11 18 / .3); transition: transform .35s var(--spring), opacity .2s; }
+#toast { position: fixed; z-index: 6; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translate(-50%, -40px); opacity: 0; pointer-events: none; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 10px; min-height: 64px; border-radius: 32px; background: var(--paper); font-weight: 700; box-shadow: 0 8px 24px rgb(42 11 18 / .3); transition: transform .35s var(--spring), opacity .2s; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #toast img { width: 50px; height: 50px; object-fit: contain; } #toast button { font-weight: 700; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -1,5 +1,5 @@
 // Після будь-якої зміни файлів додатка збільш номер, інакше телефон покаже стару версію.
-const VERSION = 'kv-12';
+const VERSION = 'kv-13';
 const FILES = ['./',
   'FiraSans-Bold.ttf',
   'FiraSans-Medium.ttf',
@@ -15,8 +15,10 @@ const FILES = ['./',
   'cats/c-health.webp',
   'cats/c-home.webp',
   'cats/c-other.webp',
+  'cats/c-pay.webp',
   'cats/c-tech.webp',
   'cats/c-transport.webp',
+  'cats/cash.webp',
   'cats/check.webp',
   'cats/free.webp',
   'cats/head-z.png',
