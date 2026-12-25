@@ -3,10 +3,10 @@
 export const CATS = {
   food: 'Їжа', transport: 'Транспорт', home: 'Дім', tech: 'Техніка',
   health: 'Здоров’я', clothes: 'Одяг', fun: 'Розваги', gifts: 'Подарунки', other: 'Інше',
-  unknown: 'Невідоме', bill: 'Обов’язковий платіж', debt: 'Погашення боргу',
+  unknown: 'Невідоме', bill: 'Обов’язковий платіж', debt: 'Погашення боргу', income: 'Прийшли гроші',
 };
 // Ці категорії не зменшують «можна сьогодні»: вони вже враховані в плані.
-export const NOT_SPEND = new Set(['bill', 'debt']);
+export const NOT_SPEND = new Set(['bill', 'debt', 'income']);
 
 // ---------- дати ----------
 const dayNum = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
@@ -37,15 +37,22 @@ export function stampFor(key, now) {
   return keyOf(d) === key && d < now ? +d : null;
 }
 
+// Анкета: вільні гроші до зарплати = що є зараз мінус ще не оплачене
+export function startPlan(money, unpaid, credit, payday, now) {
+  const free = money - unpaid, pot = free > 0 ? free : credit;
+  return { free, pot, perDay: Math.floor(pot / daysBetween(now, periodOf(now, payday).end)) };
+}
+
 // ---------- бюджет ----------
 const sum = (list, f = t => t.amount) => list.reduce((s, t) => s + f(t), 0);
 export const billsTotal = s => sum(s.bills);
 
 // Борг: названа сума мінус погашення, записані після неї
-const paid = (state, from) => sum(state.tx.filter(t => t.cat === 'debt' && t.ts > (state.debtTs || 0) && t.ts >= from));
+// extra: підробіток, що одразу пішов у борг. Борг меншає, а план погашення й вільні гроші не змінюються
+const paid = (state, from, extra = true) => sum(state.tx.filter(t => t.cat === 'debt' && (extra || !t.extra) && t.ts > (state.debtTs || 0) && t.ts >= from));
 export const debtNow = state => Math.max(0, state.debt - paid(state, 0));
 // Борг на день зарплати: погашення цього місяця ще не відняті
-export const debtAtStart = (state, start) => Math.max(0, state.debt - paid(state, 0) + paid(state, +start));
+export const debtAtStart = (state, start, extra = true) => Math.max(0, state.debt - paid(state, 0) + paid(state, +start, extra));
 
 // Скільки повних днів минуло без жодного запису
 export function quietDays(state, now) {
@@ -70,8 +77,10 @@ export function budget(state, now) {
   const from = partial ? partial.ts : +start;
   const planDays = partial ? daysBetween(new Date(partial.ts), end) : total;
   // На борг відкладено debtMonthly; якщо погашено більше, різниця береться з вільних грошей
-  const forDebt = Math.max(debtAtStart(state, start) > 0 ? s.debtMonthly : 0, paid(state, +start));
-  const pot = partial ? partial.pot : s.income - billsTotal(s) - forDebt;
+  const forDebt = Math.max(debtAtStart(state, start, false) > 0 ? s.debtMonthly : 0, paid(state, +start, false));
+  const plan = partial ? partial.pot : s.income - billsTotal(s) - forDebt;
+  // Підробіток ділиться на всі дні, що лишились, а не на один сьогоднішній
+  const got = -sum(state.tx.filter(t => t.cat === 'income' && t.ts >= from && t.ts < +end)), pot = plan + got;
 
   const inPeriod = state.tx.filter(t => t.ts >= +start && t.ts < +end);
   const counted = inPeriod.filter(t => t.ts >= from && !NOT_SPEND.has(t.cat));
@@ -91,7 +100,7 @@ export function budget(state, now) {
   const foodPace = foodLimit * Math.min(1, (passed + 3) / planDays);
   const foodFast = foodSpent > foodPace;
 
-  const base = pot / planDays, quiet = quietDays(state, now);
+  const base = plan / planDays, quiet = quietDays(state, now);
   let mood = 'ok';
   if (left <= 0) mood = 'broke';
   else if (canToday < 0) mood = 'over';
@@ -99,9 +108,9 @@ export function budget(state, now) {
   else if (quiet >= 2) mood = 'quiet';
   else if (!counted.length) mood = 'empty';
   else if (canToday < daily * 0.3) mood = 'low';
-  else if (daily > base * 1.15 && !quiet) mood = 'rich';
+  else if (daily - got / daysLeft > base * 1.15 && !quiet) mood = 'rich';
 
-  return { start, end, total, daysLeft, partial: !!partial, pot, daily, canToday, left,
+  return { start, end, total, daysLeft, partial: !!partial, pot, got, daily, canToday, left,
     spentToday, spent: spentBefore + spentToday, foodLimit, foodSpent, foodLeft, foodCut, foodFast, quiet, mood, inPeriod, counted };
 }
 
@@ -114,7 +123,7 @@ export function debtFreeDate(state, now) {
   const { start } = periodOf(now, payday);
   const partial = state.first && state.first.period === keyOf(start);
   // Цього місяця гасимо debtMonthly (або вже погасили більше), решта припадає на наступні зарплати
-  const rest = partial ? debt : Math.max(0, Math.min(debt, debtAtStart(state, start) - debtMonthly));
+  const rest = partial ? debt : Math.max(0, Math.min(debt, debtAtStart(state, start, false) - debtMonthly));
   return addPaydays(start, Math.ceil(rest / debtMonthly), payday);
 }
 
@@ -129,7 +138,7 @@ export function byCategory(list) {
 export function cardGap(state, card, balanceNow) {
   const last = state.checks[card];
   if (!last) return null;
-  return last.balance - sum(state.tx.filter(t => t.src === card && t.ts > last.ts)) - balanceNow;
+  return last.balance - sum(state.tx.filter(t => t.src === card && t.ts > last.ts), t => t.extra ? -t.amount : t.amount) - balanceNow;
 }
 
 // ---------- текст ----------
@@ -170,6 +179,7 @@ export function chatText(state, now) {
     `Період: ${d(b.start)} – ${d(new Date(+b.end - 1))}. До зарплати днів: ${b.daysLeft}.`,
     `Дохід на місяць: ${money(s.income)}. Обов’язкові платежі: ${money(billsTotal(s))}.`,
     `Борг: ${money(debtNow(state))}, гашу по ${money(s.debtMonthly)} на місяць.`,
+    ...(b.got ? [`Додатково прийшло: ${money(b.got)}.`] : []),
     `Лишилось вільних до зарплати: ${money(b.left)}. Можна сьогодні: ${money(b.canToday)}.`,
     `Їжа: ${money(b.foodSpent)} з ${money(b.foodLimit)}.`,
     '', 'За категоріями:',
@@ -196,7 +206,7 @@ export function readBackup(text) {
   int(s.payday) && s.payday >= 1 && s.payday <= 31 ? st.settings.payday = s.payday : bad();
   st.settings.bills = s.bills.map(b => int(b.amount) ? { name: String(b.name), amount: b.amount } : bad());
   st.tx = o.tx.map(t => int(t.ts) && int(t.amount) && Object.hasOwn(CATS, t.cat) && ['mono', 'privat', 'cash'].includes(t.src)
-    ? { id: String(t.id), src: t.src, ts: t.ts, amount: t.amount, cat: t.cat, note: String(t.note || '') } : bad());
+    ? { id: String(t.id), src: t.src, ts: t.ts, amount: t.amount, cat: t.cat, note: String(t.note || ''), ...(t.extra === true && { extra: true }) } : bad());
   st.debt = int(o.debt) ? Math.max(0, o.debt) : 0;
   st.debtTs = int(o.debtTs) ? o.debtTs : Date.now(); // стара копія: сума боргу вже остаточна
   st.quietOk = int(o.quietOk) ? o.quietOk : 0;

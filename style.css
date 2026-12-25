@@ -87,6 +87,10 @@ input[type=checkbox]:checked { background: var(--ink); } input[type=checkbox]:ch
 .seg [aria-pressed=true] { background: var(--ink); color: #fff; }
 .hero { text-align: center; padding: 8px 0 16px; } .hero img { width: 190px; height: 190px; object-fit: contain; margin-bottom: 12px; }
 
+.btn.got { margin: 20px 0 0; }
+.total { font: 900 52px/1 var(--tall); margin: 4px 0 2px !important; }
+#f-own .field { border-top: 2px solid var(--line); } #f-sum { margin-top: 18px; }
+.chips.two { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .chips.two button { min-height: 58px; background: var(--ink); color: #fff; }
 /* місяць: гортання */
 .months { display: flex; align-items: center; justify-content: space-between; margin: -8px 0 10px; }
 .months button { width: 48px; height: 48px; border-radius: 24px; background: var(--ink); color: #fff; font: 900 36px/1 var(--tall); padding-bottom: 6px; } .months :disabled { opacity: .25; }

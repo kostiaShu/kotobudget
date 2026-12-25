@@ -6,7 +6,7 @@ import { meowFor, setSound } from './sound.js';
 const KEY = 'budget';
 const $ = s => document.querySelector(s);
 const PICKS = ['food', 'transport', 'home', 'tech', 'health', 'clothes', 'fun', 'gifts', 'other'];
-const face = k => `<img src="cats/${C.NOT_SPEND.has(k) ? 'walk' : 'c-' + (PICKS.includes(k) ? k : 'other')}.webp" alt="">`;
+const face = k => `<img src="cats/${k === 'income' ? 'free' : C.NOT_SPEND.has(k) ? 'walk' : 'c-' + (PICKS.includes(k) ? k : 'other')}.webp" alt="">`;
 const view = $('#view'), tabs = $('#tabs'), sheet = $('#sheet'), toastEl = $('#toast');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cat = (n, alt = '') => `<img src="cats/${n}.webp" alt="${alt}">`;
@@ -47,7 +47,7 @@ const day = d => d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }
 function render() {
   const inst = needsInstall();
   tabs.hidden = !state.ready;
-  if (!state.ready) view.innerHTML = inst ? installView() : startView();
+  if (!state.ready) { view.innerHTML = inst ? installView() : startView(); if (!inst) startSum(); }
   else {
     tabs.innerHTML = `
       <button data-do="tab" data-v="home" ${tab === 'home' ? 'aria-current="page"' : ''}>Сьогодні</button>
@@ -114,16 +114,36 @@ const field = (id, label, value, hint = '') => `
 
 const startView = () => `
   <div class="hero">${cat('hello', 'Кіт махає лапою')}<h1>Скільки можна витратити сьогодні?</h1>
-  <p class="dim">П’ять цифр, і кіт почне рахувати.</p></div>
+  <p class="dim">Кілька цифр, і кіт порахує сам.</p></div>
+  <h2>Щомісяця</h2>
   <div class="list">
     ${field('f-income', 'Дохід на місяць', '40000', 'Звичайний, без разових сум')}
     ${field('f-payday', 'День зарплати', '1', 'Число від 1 до 31')}
     ${field('f-bills', 'Обов’язкові платежі', '', 'Оренда, зв’язок, підписки разом')}
+    ${field('f-food', 'Ліміт на їжу', '14000', 'Супермаркет, кафе, доставка')}
+  </div>
+  <h2>Зараз</h2>
+  <div class="list">
     ${field('f-debt', 'Мінус на картках', '', 'Скільки треба, щоб вийти в нуль')}
-    ${field('f-pot', 'Можна витратити до зарплати', '', 'Без обов’язкових платежів і грошей на борг')}
-  </div><br>
+    ${field('f-money', 'Свої гроші', '', 'На картках і готівкою, без кредитного ліміту. Нема, то 0')}
+    ${field('f-unpaid', 'Ще не оплачено', '', 'З обов’язкових платежів, до зарплати')}
+    <div id="f-own" hidden>${field('f-credit', 'Візьмеш із кредитки', '', 'Скільки до зарплати. На стільки виросте мінус')}</div>
+  </div>
+  <div class="card" id="f-sum" role="status"></div>
   <button class="btn wide" data-do="start">Почати</button>
   <button class="link" data-do="restore">Відновити з копії</button>`;
+
+// Анкета рахує «вільні гроші» на очах, поки людина вводить цифри
+function startSum() {
+  const v = id => C.parseMoney($('#' + id).value) ?? 0, day = Number($('#f-payday').value);
+  const known = $('#f-money').value.trim() !== '', ok = Number.isInteger(day) && day >= 1 && day <= 31;
+  const p = C.startPlan(v('f-money'), v('f-unpaid'), v('f-credit'), ok ? day : 1, new Date());
+  $('#f-own').hidden = !known || p.free > 0;
+  $('#f-sum').innerHTML = !known || !ok ? '<p class="dim">Впиши «Свої гроші», і тут з’явиться, скільки можна витратити.</p>'
+    : p.pot > 0 ? `<p>До зарплати можна витратити</p><p class="total">${C.money(p.pot)}</p><p class="dim">Це ${C.money(p.perDay)} на день.</p>`
+    : '<p>Своїх вільних грошей немає. Впиши, скільки готовий взяти з кредитки.</p>';
+  return p;
+}
 
 function homeView() {
   const now = new Date(), b = C.budget(state, now);
@@ -147,6 +167,7 @@ function homeView() {
   </section>
   <p class="mood">${MOODS[b.mood]}</p>
   ${prompts(b, now)}
+  <button class="btn soft wide got" data-do="income">Прийшли гроші</button>
   <h2>Миска на місяць</h2>
   <div class="bowl">${pile(left, pieces)}
     <svg class="dish back" viewBox="0 0 350 112" aria-hidden="true"><ellipse cx="175" cy="17" rx="172" ry="15" fill="#1c2f9e"/></svg>
@@ -196,6 +217,7 @@ function txList(list) {
 function monthView() {
   const now = new Date(), mon = C.monthOf(state, now, back), cats = C.byCategory(mon.list), tips = back ? [] : C.insights(state, now);
   const sumOf = list => C.byCategory(list).reduce((s, c) => s + c[1], 0), total = sumOf(mon.list);
+  if (!back) { const b = C.budget(state, now); if (b.got) tips.push(`Додатково прийшло ${C.money(b.got)}.`); }
   if (mon.older) { const was = sumOf(C.monthOf(state, now, back + 1).list); if (was) tips.push(`Місяцем раніше було ${C.money(was)}.`); }
   return `<div class="months"><button data-do="month" data-v="1" aria-label="Попередній місяць" ${mon.older ? '' : 'disabled'}>‹</button>
     <strong>${day(mon.start)} – ${day(new Date(+mon.end - 1))}</strong>
@@ -242,12 +264,13 @@ sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
 
 let typed = '', ago = 0;
 const AGO = ['Сьогодні', 'Вчора', 'Позавчора'];
-function addSheet() {
+function addSheet(mode) {
   typed = ''; ago = 0;
   const cards = [['mono', 'mono'], ['privat', 'Приват'], ['cash', 'Готівка']];
   open(`<div class="seg">${cards.map(([k, n]) => `<button data-do="card" data-v="${k}" aria-pressed="${k === state.lastCard}">${n}</button>`).join('')}</div>
     <div class="till"><span class="slot"></span><button class="ago" data-do="ago">Сьогодні</button><div class="amount" id="amount">0 ₴</div></div>
-    <div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}<button data-do="pay"><img src="cats/walk.webp" alt="">Платежі</button></div>
+    ${mode === 'in' ? `<p class="small">Підробіток, подарунок, повернення. Зарплату кіт уже рахує: прийшло більше, то запиши лише різницю.</p>
+    <div class="chips two off"><button data-do="put" data-v="income">На життя</button>${C.debtNow(state) ? '<button data-do="put" data-v="repay">Одразу в борг</button>' : ''}</div>` : `<div class="chips cats off">${PICKS.map(k => `<button data-do="put" data-v="${k}"><img src="cats/c-${k}.webp" alt="">${C.CATS[k]}</button>`).join('')}<button data-do="pay"><img src="cats/walk.webp" alt="">Платежі</button></div>`}
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, ',', 0, '⌫'].map(k => `<button data-do="key" data-v="${k}" ${k === '⌫' ? 'aria-label="Стерти цифру"' : ''}>${k}</button>`).join('')}</div>`);
 }
 function key(k) {
@@ -262,14 +285,17 @@ function key(k) {
 function put(c) {
   const amount = C.parseMoney(typed);
   if (!amount) return toast('low', 'Спершу набери суму');
+  const repay = c === 'repay', got = c === 'income';
+  if (repay) c = 'debt';
   const big = !C.NOT_SPEND.has(c) && amount > Math.max(50000, C.budget(state, new Date()).daily * 2);
   const now = new Date(), when = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
-  const t = { id: `h:${+now}`, src: state.lastCard, ts: C.stampFor(C.keyOf(when), now), amount, cat: c, note: '' };
+  const t = { id: `h:${+now}`, src: state.lastCard, ts: C.stampFor(C.keyOf(when), now), amount: got ? -amount : amount, cat: c, note: '' };
+  if (repay) t.extra = true;
   const owed = C.debtNow(state);
   state.tx.unshift(t);
   close(); commit();
   const debt = C.debtNow(state), won = owed > 0 && !debt;
-  toast(won ? 'free' : big ? 'big' : 'saved', won ? 'Борг закрито!' : c === 'debt' ? `Борг: лишилось ${C.money(debt)}` : `${C.CATS[c]}: ${C.money(amount)}`, () => { state.tx = state.tx.filter(x => x !== t); commit(); });
+  toast(won ? 'free' : big ? 'big' : 'saved', won ? 'Борг закрито!' : c === 'debt' ? `Борг: лишилось ${C.money(debt)}` : got ? `Прийшло ${C.money(amount)}` : `${C.CATS[c]}: ${C.money(amount)}`, () => { state.tx = state.tx.filter(x => x !== t); commit(); });
 }
 function editSheet(t) {
   const all = [...PICKS, 'bill', 'debt'];
@@ -278,7 +304,7 @@ function editSheet(t) {
     <div class="list"><label class="field"><span>Сума</span><input id="e-sum" ${id} inputmode="decimal" autocomplete="off" value="${plain(Math.abs(t.amount))}"></label>
     <label class="field"><span>Дата</span><input id="e-day" ${id} type="date" max="${C.keyOf(new Date())}" value="${C.keyOf(new Date(t.ts))}"></label></div>
     <input class="long" id="note" maxlength="60" autocomplete="off" placeholder="Нотатка, якщо треба" aria-label="Нотатка" data-id="${esc(t.id)}" value="${esc(t.note)}">
-    <div class="chips">${all.map(k => `<button class="${t.cat === k ? 'on' : ''}" data-do="setcat" data-id="${esc(t.id)}" data-v="${k}">${C.CATS[k]}</button>`).join('')}</div>
+    <div class="chips">${(t.cat === 'income' ? [] : all).map(k => `<button class="${t.cat === k ? 'on' : ''}" data-do="setcat" data-id="${esc(t.id)}" data-v="${k}">${C.CATS[k]}</button>`).join('')}</div>
     <div class="row"><button class="link bad" data-do="del" data-v="${esc(t.id)}">Видалити</button><button class="btn" data-do="done">Готово</button></div>`);
 }
 const form = (title, text, body, action) => open(`<h1>${title}</h1><p class="dim">${text}</p><br>
@@ -323,18 +349,20 @@ const actions = {
   },
   tab(v) { tab = v; back = 0; render(); scrollTo(0, 0); },
   skip() { skipInstall = true; render(); },
-  add: addSheet, key, put,
+  add() { addSheet(); }, income() { addSheet('in'); }, key, put,
   card(v) { state.lastCard = v; save(); sheet.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   edit(id) { editSheet(state.tx.find(t => t.id === id)); },
-  setcat(v, el) { state.tx.find(t => t.id === el.dataset.id).cat = v; close(); commit(); },
+  setcat(v, el) { const t = state.tx.find(x => x.id === el.dataset.id); if (v !== t.cat) delete t.extra; t.cat = v; close(); commit(); },
   done() { if (!sheet.querySelector('.wrong')) close(); },
   del(id) { const old = state.tx; state.tx = old.filter(t => t.id !== id); close(); commit(); toast('saved', 'Видалено', () => { state.tx = old; commit(); }); },
   start() {
     const income = read('f-income', { min: 1 }), payday = readPayday('f-payday');
-    const bills = read('f-bills', { empty: 0 }), debt = read('f-debt', { empty: 0 }), pot = read('f-pot');
-    if ([income, payday, bills, debt, pot].includes(null)) return toast('low', 'Перевір виділені поля');
+    const bills = read('f-bills', { empty: 0 }), debt = read('f-debt', { empty: 0 });
+    const foodLimit = read('f-food', { empty: 0 }), money = read('f-money'), unpaid = read('f-unpaid', { empty: 0 });
+    const { pot } = startSum(), credit = $('#f-own').hidden ? 0 : read('f-credit');
+    if ([income, payday, bills, debt, foodLimit, money, unpaid, credit].includes(null)) return toast('low', 'Перевір виділені поля');
     const now = new Date(), period = C.keyOf(C.periodOf(now, payday).start);
-    Object.assign(state.settings, { income, payday, bills: bills ? [{ name: 'Усі разом', amount: bills }] : [] });
+    Object.assign(state.settings, { income, payday, foodLimit, bills: bills ? [{ name: 'Усі разом', amount: bills }] : [] });
     Object.assign(state, { debt, debtTs: +now, debtPeriod: period, first: { period, pot, ts: +now }, ready: true });
     navigator.storage?.persist?.();
     commit(); scrollTo(0, 0);
@@ -409,6 +437,7 @@ document.addEventListener('click', e => {
   if (el) meowFor(el.dataset.do, el.dataset.v);
   if (el) actions[el.dataset.do](el.dataset.v, el);
 });
+view.addEventListener('input', e => { if (e.target.id.startsWith('f-')) startSum(); });
 view.addEventListener('change', e => {
   const { id } = e.target;
   if (id === 'mute') { state.mute = !e.target.checked; setSound(!state.mute); save(); if (!state.mute) meowFor('add'); return; }
